@@ -64,6 +64,10 @@ if(NETGUARD_TESTS)
   target_link_libraries(netguard_tests PRIVATE netguard_core GTest::gtest_main)
   # googletest itself does not compile cleanly with every warning we enable
   target_compile_options(netguard_tests PRIVATE -Wno-sign-conversion -Wno-conversion)
+  # The end-to-end test generates its pcap with the make_pcap tool of the SAME build tree
+  # (build/, build-asan/, ...), so the absolute path is compiled in.
+  add_dependencies(netguard_tests make_pcap)
+  target_compile_definitions(netguard_tests PRIVATE NETGUARD_MAKE_PCAP="$<TARGET_FILE:make_pcap>")
   include(GoogleTest)
   gtest_discover_tests(netguard_tests WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 endif()

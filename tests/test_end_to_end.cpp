@@ -56,8 +56,8 @@ TEST(EndToEnd, BenignTrafficProducesNoAlerts) {
 
 TEST(EndToEnd, DemoPcapDetectsEveryScenario) {
   const char* path = "test_demo.pcap";
-  ASSERT_EQ(std::system((std::string("./build/make_pcap ") + path + " 300 2>/dev/null").c_str()), 0)
-      << "build make_pcap first (cmake --build build)";
+  ASSERT_EQ(std::system((std::string(NETGUARD_MAKE_PCAP) + " " + path + " 300 2>/dev/null").c_str()), 0)
+      << "make_pcap not found at " << NETGUARD_MAKE_PCAP;
   PcapReader r;
   std::string err;
   ASSERT_TRUE(r.open(path, err)) << err;
