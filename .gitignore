@@ -1,0 +1,9 @@
+build*/
+*.pcap
+alerts.json
+crash-*
+leak-*
+timeout-*
+corpus/
+.cache/
+compile_commands.json

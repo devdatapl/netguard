@@ -1,0 +1,11 @@
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  clang-analyzer-*,
+  performance-*,
+  cert-err34-c,
+  cert-flp30-c
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'include/netguard/.*'
