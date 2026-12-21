@@ -1,0 +1,72 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: ${{ matrix.compiler }} / ${{ matrix.build_type }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        build_type: [Release, Debug]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libgtest-dev
+      - name: Configure
+        run: |
+          if [ "${{ matrix.compiler }}" = clang ]; then export CC=clang CXX=clang++; else export CC=gcc CXX=g++; fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      - run: cmake --build build
+      - run: ./build/netguard_tests --gtest_output=xml:test-results.xml
+      - name: Demo capture must produce exactly the expected alerts
+        run: |
+          ./build/make_pcap demo.pcap
+          ./build/netguard -r demo.pcap -R rules/default.rules --home-net 10.0.0.0/8 -o alerts.json
+          test "$(wc -l < alerts.json)" -eq 7
+
+  sanitizers-and-fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libgtest-dev
+      - name: Build with ASan + UBSan + libFuzzer
+        run: |
+          CC=clang CXX=clang++ cmake -S . -B build-asan -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug -DNETGUARD_SANITIZE=ON -DNETGUARD_FUZZ=ON
+          cmake --build build-asan
+      - run: ./build-asan/netguard_tests
+      - name: Fuzz smoke (60 s per target)
+        run: |
+          mkdir -p corpus/decoder corpus/rules && cp rules/default.rules corpus/rules/
+          ./build-asan/fuzz_decoder -max_total_time=60 corpus/decoder
+          ./build-asan/fuzz_rules -max_total_time=60 corpus/rules
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: crash-*
+
+  static-analysis:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libgtest-dev clang-tidy cppcheck
+      - run: cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - run: cppcheck --enable=warning,performance,portability --error-exitcode=1 --inline-suppr -I include src
+      - run: clang-tidy -p build src/*.cpp
+
+  benchmark:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libgtest-dev
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
+      - run: ./build/netguard_bench 200000 | tee bench.txt
+      - run: cat bench.txt >> "$GITHUB_STEP_SUMMARY"
