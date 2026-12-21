@@ -27,6 +27,10 @@ sid 9000001    1     NETGUARD port scan detected
 sid 9000002    1     NETGUARD possible DNS tunnelling to example.net
 ```
 
+![netguard alerts on a demo capture](docs/images/demo.png)
+
+*Demo capture with seven simulated attacks.*
+
 ## What this project demonstrates
 
 | Area | Where to look |
